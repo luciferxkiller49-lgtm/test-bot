@@ -1,5 +1,25 @@
 const config = require('../config');
 const { channelContext } = require('../lib/channel');
+const fs = require('fs');
+const path = require('path');
+const { sendCachedMedia } = require('../lib/mediaCache');
+const { SIGNATURE } = require('../lib/signature');
+const { mbs } = require('../lib/menu');
+
+// Ping ki picture: assets/ping.jpg (ya .jpeg/.png/.webp) rakh dein — file na ho to ping sirf text mein jata hai.
+const PING_IMAGE_NAMES = ['ping.jpg', 'ping.jpeg', 'ping.png', 'ping.webp'];
+const MIME = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp' };
+function findPingImage() {
+  for (const n of PING_IMAGE_NAMES) {
+    const p = path.join(__dirname, '..', 'assets', n);
+    try { const st = fs.statSync(p); if (st.isFile()) return { path: p, mtime: st.mtimeMs, mimetype: MIME[path.extname(n)] }; } catch (e) { /* agli try */ }
+  }
+  return null;
+}
+function fmtUptime(sec) {
+  const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60);
+  return d ? `${d}d ${h}h ${m}m` : h ? `${h}h ${m}m` : `${m}m ${Math.floor(sec % 60)}s`;
+}
 
 const commands = [
   {
@@ -8,17 +28,37 @@ const commands = [
     description: 'Check bot response latency and server status',
     category: 'general',
     async execute(ctx) {
-      const start = Date.now();
-      ctx.react('⚡'); // reaction ka intezar nahi — ye jawab ko rokta nahi (ctx.react khud errors pakadta hai)
-      const latency = Date.now() - start;
+      // Speed = WhatsApp server tak ek halke message (reaction) ka asal round-trip
+      const t0 = Date.now();
+      await ctx.react('⚡');
+      const latency = Date.now() - t0;
+      const mem = Math.round(process.memoryUsage().rss / 1048576);
 
-      const replyText = ` Pong! ⚡\n` +
-        `• *Speed:* ${latency}ms\n` +
-        `• *Server:* ${config.APP_ID}`;
+      const lines = [
+        `┌─〔 ⚡ ${mbs('PONG')} 〕`,
+        `│ ◈ Speed  : ${latency} ms`,
+        `│ ◈ Server : #${config.APP_ID}`,
+        `│ ◈ Uptime : ${fmtUptime(process.uptime())}`,
+        `│ ◈ RAM    : ${mem} MB`,
+        '└──────────────',
+      ];
+      const text = lines.join('\n');
 
       // Menu ki tarah channel ka "forwarded" tag. Lookup time-limited hai, isliye ye jawab ko rokta nahi.
       const contextInfo = await channelContext(ctx.sock).catch(() => undefined);
-      await ctx.sock.sendMessage(ctx.from, { text: replyText, contextInfo }, { quoted: ctx.msg });
+      const img = findPingImage();
+      if (img) {
+        try {
+          // relay raaste se bhejte hain (upload cache hota hai), is liye signature caption mein khud lagate hain
+          await sendCachedMedia(ctx.sock, ctx.from, 'image', `ping-image:${img.mtime}`,
+            { image: { url: img.path }, mimetype: img.mimetype },
+            { caption: `${text}\n\n${SIGNATURE}`, contextInfo, quoted: ctx.msg });
+          return;
+        } catch (e) {
+          console.error('[PING] picture bhejna fail, text bhej rahe hain:', e.message);
+        }
+      }
+      await ctx.sock.sendMessage(ctx.from, { text, contextInfo }, { quoted: ctx.msg });
     }
   },
   {
