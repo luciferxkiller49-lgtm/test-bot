@@ -1,0 +1,37 @@
+{
+  "name": "naeemxlucifer-md-bot",
+  "version": "2.0.0",
+  "description": "Naeemxlucifer-MD Extreme Edition Multi-Device WhatsApp Bot",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "nodemon server.js"
+  },
+  "dependencies": {
+    "@hapi/boom": "^9.1.4",
+    "@whiskeysockets/baileys": "7.0.2",
+    "axios": "^1.7.2",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "link-preview-js": "^3.0.5",
+        "mongodb": "^6.8.0",
+    "node-cache": "^5.1.2",
+    "pino": "^9.3.2",
+    "sharp": "^0.33.5",
+   "youtubei.js": "latest"
+  },
+
+  "keywords": [
+    "whatsapp-bot",
+    "baileys",
+    "multi-device",
+    "naeem-md",
+    "extreme-edition"
+  ],
+  "author": "Naeemxlucifer",
+  "license": "ISC",
+  "engines": {
+    "node": "20.x"
+  }
+}
