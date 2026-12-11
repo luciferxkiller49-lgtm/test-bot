@@ -31,6 +31,23 @@ async function mediaBuffer(ctx, q) {
   return buf;
 }
 
+// Server ka error-ack (messages.update status ERROR) kuch der sunte hain: sendMessage khud kamyab dikhta hai lekin server baad mein reject kar sakta hai
+function watchAck(sock, id, ms = 2500) {
+  return new Promise((resolve) => {
+    let done = false;
+    const fin = (v) => { if (done) return; done = true; try { (sock.ev.off || sock.ev.removeListener).call(sock.ev, 'messages.update', on); } catch (e) {} resolve(v); };
+    const on = (ups) => {
+      for (const u of ups || []) {
+        if (u?.key?.id !== id) continue;
+        const params = u.update?.messageStubParameters;
+        if (u.update?.status === 0 || (Array.isArray(params) && params.length)) return fin(String(params?.[0] ?? 'server error'));
+      }
+    };
+    sock.ev.on('messages.update', on);
+    setTimeout(() => fin(null), ms);
+  });
+}
+
 function postPayload(q, buf, text) {
   if (!q) return { text };
   if (q.type === 'image') return { image: buf, caption: text || undefined };
@@ -77,8 +94,11 @@ module.exports = [
         try {
           const res = await ctx.sock.sendMessage(ch.jid, postPayload(q, buf, text));
           if (!res) throw new Error('WhatsApp ne post accept nahi ki');
-          console.log(`[CHSTATUS] sent ${res.key?.id || '?'} to ${ch.jid} (${ch.name})`);
+          const ackErr = res.key?.id ? await watchAck(ctx.sock, res.key.id) : null;
+          console.log(`[CHSTATUS] sent ${res.key?.id || '?'} to ${ch.jid} (${ch.name}) key=${JSON.stringify(res.key || {})} ackErr=${ackErr || 'none'}`);
+          if (ackErr) throw new Error(`WhatsApp server ne post reject ki (${ackErr})`);
           ok++;
+          if (!isAll) await ctx.reply(`✅ *${ch.name}* mein post bhej di gayi (id: ${res.key?.id || '?'}). Channel mein nazar na aaye to log mein [CHSTATUS] wali line bhejein.`);
         } catch (e) {
           failed++;
           console.error(`[CHSTATUS] ${ch.name} (${ch.jid}): ${e.message}`);
