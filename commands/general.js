@@ -16,10 +16,6 @@ function findPingImage() {
   }
   return null;
 }
-function fmtUptime(sec) {
-  const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60);
-  return d ? `${d}d ${h}h ${m}m` : h ? `${h}h ${m}m` : `${m}m ${Math.floor(sec % 60)}s`;
-}
 
 const commands = [
   {
@@ -32,14 +28,11 @@ const commands = [
       const t0 = Date.now();
       await ctx.react('⚡');
       const latency = Date.now() - t0;
-      const mem = Math.round(process.memoryUsage().rss / 1048576);
 
       const lines = [
         `┌─〔 ⚡ ${mbs('PONG')} 〕`,
         `│ ◈ Speed  : ${latency} ms`,
         `│ ◈ Server : #${config.APP_ID}`,
-        `│ ◈ Uptime : ${fmtUptime(process.uptime())}`,
-        `│ ◈ RAM    : ${mem} MB`,
         '└──────────────',
       ];
       const text = lines.join('\n');
